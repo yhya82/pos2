@@ -62,8 +62,7 @@ class UserManager extends Component
                 }))
                 ->orderBy('name')
                 ->paginate(10),
-            'roles' => Role::where('status', 'active')->orderBy('name')->get(),
-            'passwordPolicyHint' => $security->passwordPolicyHint(),
+            'roles' => Role::where('status', 'active')->withCount('permissions')->orderBy('name')->get(),
             'security' => $security,
             // Disables the Role field in the edit form itself, rather than
             // just rejecting the change after Save — same rule UserManager::
@@ -96,6 +95,9 @@ class UserManager extends Component
             'password' => $this->editingUserId
                 ? ['nullable']
                 : ['required', 'string', new PasswordPolicy(null)],
+            'confirmPassword' => $this->editingUserId
+                ? ['nullable']
+                : ['required', 'string', 'same:password'],
         ];
 
         return $rules;
@@ -105,6 +107,7 @@ class UserManager extends Component
     {
         return [
             'phone.digits' => 'Phone number must be exactly 9 digits (the +220 prefix is added automatically).',
+            'confirmPassword.same' => "Confirm Password doesn't match the password.",
         ];
     }
 
@@ -112,7 +115,7 @@ class UserManager extends Component
     {
         $this->authorizeAction('users', 'create');
 
-        $this->reset(['editingUserId', 'name', 'username', 'email', 'phone', 'roleId', 'password']);
+        $this->reset(['editingUserId', 'name', 'username', 'email', 'phone', 'roleId', 'password', 'confirmPassword']);
         $this->status = 'active';
         $this->resetValidation();
 
@@ -133,6 +136,7 @@ class UserManager extends Component
         $this->roleId = $user->role_id;
         $this->status = $user->status;
         $this->password = '';
+        $this->confirmPassword = '';
         $this->resetValidation();
 
         $this->dispatch('open-modal', 'user-form');
@@ -175,13 +179,25 @@ class UserManager extends Component
         $editingUser = $this->editingUserId ? User::findOrFail($this->editingUserId) : null;
 
         // The only active Administrator can't be re-roled away from
-        // Administrator — that would leave nobody able to manage users,
-        // roles, or settings. Assign another Administrator first, then
-        // this account can be changed freely.
-        if ($editingUser?->isOnlyActiveAdministrator() && (int) $validated['roleId'] !== (int) $editingUser->role_id) {
-            $this->addError('roleId', "This is the only active Administrator — assign another Administrator first before changing this account's role.");
+        // Administrator, or deactivated through this form's own Status
+        // field — either would leave nobody able to manage users, roles, or
+        // settings. Assign another Administrator first, then this account
+        // can be changed freely. (confirmDeactivate()/toggleStatus() guard
+        // the Users index's own Deactivate button the same way, but this
+        // form's Status dropdown is a second, independent path to the same
+        // column and needs its own check.)
+        if ($editingUser?->isOnlyActiveAdministrator()) {
+            if ((int) $validated['roleId'] !== (int) $editingUser->role_id) {
+                $this->addError('roleId', "This is the only active Administrator — assign another Administrator first before changing this account's role.");
 
-            return;
+                return;
+            }
+
+            if ($validated['status'] !== 'active') {
+                $this->addError('status', 'This is the only active Administrator — assign another Administrator first before deactivating this account.');
+
+                return;
+            }
         }
 
         // Uniqueness has to be checked against the full +220-prefixed value

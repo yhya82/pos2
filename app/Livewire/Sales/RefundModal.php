@@ -46,8 +46,8 @@ class RefundModal extends Component
         $this->error = '';
         $this->resetErrorBag();
 
-        if (! in_array($sale->status, ['completed', 'refunded'], true)) {
-            $this->error = "This sale is {$sale->status} — only completed or already-refunded sales can have a return processed.";
+        if (! in_array($sale->status, ['completed', 'partially_refunded', 'refunded'], true)) {
+            $this->error = "This sale is {$sale->status} — only completed, partially refunded, or already fully-refunded sales can have a return processed.";
             $this->dispatch('open-modal', 'refund-sale');
 
             return;

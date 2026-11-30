@@ -69,7 +69,7 @@ class ReturnServiceTest extends TestCase
 
         $this->assertEquals(17, $batch->fresh()->qty_remaining);
         $this->assertEquals(20.00, $return->refund_amount);
-        $this->assertSame('refunded', $sale->fresh()->status, 'trg_sales_returns_sync_status_ins should flip the sale to refunded');
+        $this->assertSame('partially_refunded', $sale->fresh()->status, 'trg_sales_returns_sync_status_ins should flip a partial return to partially_refunded, not refunded');
         $this->assertNotNull($return->fresh()->receipt);
 
         $this->assertDatabaseHas('inventory_movements', [
@@ -193,7 +193,7 @@ class ReturnServiceTest extends TestCase
         $this->saleService->voidSale($sale, 'test void', $cashier);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Only completed or already-refunded sales');
+        $this->expectExceptionMessage('Only completed, partially refunded, or already fully-refunded sales');
 
         $this->service->processReturn(
             $sale->fresh(),
@@ -203,11 +203,11 @@ class ReturnServiceTest extends TestCase
         );
     }
 
-    public function test_a_second_partial_return_is_allowed_against_an_already_refunded_sale(): void
+    public function test_a_second_partial_return_is_allowed_against_an_already_partially_refunded_sale(): void
     {
-        // One partial return flips the sale's status to 'refunded' via
-        // the schema's own trigger — that alone must not block a second,
-        // later return against whatever's still eligible.
+        // One partial return flips the sale's status to 'partially_refunded'
+        // via the schema's own trigger — that alone must not block a
+        // second, later return against whatever's still eligible.
         [$sale, , $batch, $cashier] = $this->makeCompletedSale(stock: 20, soldQty: 5);
         $lineItem = $sale->lineItems()->first();
 
@@ -218,7 +218,7 @@ class ReturnServiceTest extends TestCase
             $cashier,
         );
 
-        $this->assertSame('refunded', $sale->fresh()->status);
+        $this->assertSame('partially_refunded', $sale->fresh()->status);
 
         $second = $this->service->processReturn(
             $sale->fresh(),
@@ -230,6 +230,7 @@ class ReturnServiceTest extends TestCase
         $this->assertEquals(10.00, $second->refund_amount);
         $this->assertEquals(18, $batch->fresh()->qty_remaining);
         $this->assertEquals(2, $lineItem->fresh()->remainingReturnableQty());
+        $this->assertSame('partially_refunded', $sale->fresh()->status);
     }
 
     public function test_a_fully_returned_sale_has_nothing_left_to_return(): void
@@ -245,6 +246,7 @@ class ReturnServiceTest extends TestCase
         );
 
         $this->assertSame([], $this->service->returnableLines($sale->fresh(['lineItems.product'])));
+        $this->assertSame('refunded', $sale->fresh()->status);
     }
 
     public function test_returnable_lines_reports_the_original_and_already_returned_quantities(): void

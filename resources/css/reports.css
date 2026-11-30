@@ -84,6 +84,15 @@ html.dark .reports-skin { color-scheme: dark; }
 .reports-skin .export-btn svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .reports-skin .top .export-btn { margin-left: 0; }
 
+.reports-skin .dialog .dh { padding: 20px 20px 0; }
+.reports-skin .dialog .dh h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.01em; color: var(--ink); }
+.reports-skin .dialog .dh p { margin: 8px 0 0; font-size: 13px; color: var(--mut); line-height: 1.5; }
+.reports-skin .dialog .df { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 20px 20px; }
+.reports-skin .btn { height: 38px; padding: 0 16px; font-weight: 600; font-size: 13px; border: 1px solid var(--line); background: var(--surf); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+.reports-skin .btn:hover { border-color: var(--mut); }
+.reports-skin .btn.p { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); }
+.reports-skin .btn.p:hover { filter: brightness(1.08); }
+
 .reports-skin .pills { display: inline-flex; border: 1px solid var(--line); }
 .reports-skin .pills button { height: 32px; padding: 0 12px; font-size: 12px; font-weight: 600; color: var(--mut); background: var(--surf); border-right: 1px solid var(--line); }
 .reports-skin .pills button:last-child { border-right: 0; }

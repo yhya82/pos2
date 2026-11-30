@@ -69,7 +69,7 @@
                         <div class="f grid2" style="margin-bottom:0;">
                             <div>
                                 <label for="profile_role">Role<span class="req">*</span></label>
-                                <select wire:model="roleId" id="profile_role">
+                                <select wire:model="roleId" id="profile_role" @disabled($isOnlyActiveAdministrator)>
                                     @foreach ($roles as $role)
                                         <option value="{{ $role->id }}">{{ $role->name }}</option>
                                     @endforeach
@@ -78,13 +78,17 @@
                             </div>
                             <div>
                                 <label for="profile_status">Status<span class="req">*</span></label>
-                                <select wire:model="status" id="profile_status">
+                                <select wire:model="status" id="profile_status" @disabled($isOnlyActiveAdministrator)>
                                     <option value="active">Active</option>
                                     <option value="inactive">Inactive</option>
                                 </select>
                                 <x-input-error :messages="$errors->get('status')" class="mt-2" />
                             </div>
                         </div>
+
+                        @if ($isOnlyActiveAdministrator)
+                            <div class="hint">This is the only active Administrator — assign another Administrator first before changing this account's role or status.</div>
+                        @endif
 
                         <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
                             <button type="button" wire:click="cancelEditDetails" class="btn">Cancel</button>
@@ -99,6 +103,9 @@
                         <div class="viewrow"><span class="k">Phone</span><span class="v">{{ $user->phone ? $user->formattedPhone() : '—' }}</span></div>
                         <div class="viewrow"><span class="k">Role</span><span class="v">{{ $user->role->name }}</span></div>
                         <div class="viewrow"><span class="k">Status</span><span class="v">{{ ucfirst($user->status) }}</span></div>
+                        @if ($isOnlyActiveAdministrator)
+                            <div class="hint">This is the only active Administrator — role and status are locked until another Administrator is assigned.</div>
+                        @endif
                     </div>
                 @endif
             </div>

@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Pos;
 
-use App\Models\Sale;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -37,10 +37,12 @@ class TillHeader extends Component
 
         // Scoped exactly like Sales History and every other sales screen —
         // a cashier's "today's sales" is their own takings, not the store's.
-        $todaysSalesTotal = Sale::visibleTo($user)
+        // v_sale_net_totals (not a plain status='completed' sum) so a
+        // partially-refunded sale keeps contributing its real net figure.
+        $todaysSalesTotal = DB::table('v_sale_net_totals')
             ->whereDate('sale_date', now()->toDateString())
-            ->where('status', 'completed')
-            ->sum('total_amount');
+            ->when(! $user->hasPermission('sales', 'view_all'), fn ($q) => $q->where('cashier_id', $user->id))
+            ->sum('net_revenue');
 
         return view('livewire.pos.till-header', [
             'canViewSalesHistory' => $user->hasPermission('sales', 'view'),

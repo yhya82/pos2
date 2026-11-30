@@ -99,9 +99,9 @@ class UserProfile extends Component
         $user = User::findOrFail($this->userId);
         $actor = auth()->user();
 
-        // Same two guards as UserManager::save() — see there for why. This
-        // page reaches the exact same role_id column, just from a full page
-        // instead of a slide-over.
+        // Same guards as UserManager::save() — see there for why. This page
+        // reaches the exact same role_id/status columns, just from a full
+        // page instead of a slide-over.
         if ((int) $this->userId === (int) $actor->id && (int) $validated['roleId'] !== (int) $user->role_id) {
             $this->addError('roleId', "You can't change your own role.");
 
@@ -114,6 +114,20 @@ class UserProfile extends Component
             $this->addError('roleId', 'Only an administrator can assign the Administrator role.');
 
             return;
+        }
+
+        if ($user->isOnlyActiveAdministrator()) {
+            if ((int) $validated['roleId'] !== (int) $user->role_id) {
+                $this->addError('roleId', "This is the only active Administrator — assign another Administrator first before changing this account's role.");
+
+                return;
+            }
+
+            if ($validated['status'] !== 'active') {
+                $this->addError('status', 'This is the only active Administrator — assign another Administrator first before deactivating this account.');
+
+                return;
+            }
         }
 
         // Uniqueness has to be checked against the full +220-prefixed value
@@ -155,6 +169,7 @@ class UserProfile extends Component
             'canEdit' => auth()->user()->hasPermission('users', 'update'),
             'roles' => Role::where('status', 'active')->orderBy('name')->get(),
             'permissionCount' => $user->role->permissions->count(),
+            'isOnlyActiveAdministrator' => $user->isOnlyActiveAdministrator(),
         ]);
     }
 }

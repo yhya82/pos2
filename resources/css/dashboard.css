@@ -157,11 +157,18 @@ main {
    Orders/Online Users (or, for a restricted role, Refunds/Outstanding
    Credit/Low Stock/Out of Stock) don't all render for every role, and a
    fixed 4-column grid left the remaining column(s) sitting empty instead
-   of letting what's actually there reflow. Min lowered to 200px (from
-   240px) so all 4 fit on one row at typical container widths rather than
-   wrapping to two rows; capped at 320px so 1-2 cards still don't stretch
-   to fill the whole row when there's nothing else to share it with. */
-.dash-skin .g4 { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 320px)); }
+   of letting what's actually there reflow.
+   The max has to be 1fr, not a fixed px value — with a fixed max,
+   auto-fit sizes at that max (a definite length) to decide how many
+   tracks fit, which is what each earlier fixed-px attempt here got
+   wrong in one direction or the other: too high and fewer than 4 fit
+   per row; too low and 4 fit but can't grow past it, leaving empty
+   space on the right since every track is occupied (auto-fit only
+   reclaims space from genuinely EMPTY tracks, and there are none once
+   all 4 cards are placed). 1fr makes the max flexible instead, so the
+   count falls back to the min (180px) and the tracks then split
+   whatever room is left evenly, filling the row exactly. */
+.dash-skin .g4 { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 
 /* "Your activity today" — a role without financials.view, scoped to
    their own sales only (see DashboardOverview::ownActivityToday()). Same

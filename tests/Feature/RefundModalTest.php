@@ -125,7 +125,7 @@ class RefundModalTest extends TestCase
         Livewire::actingAs($this->admin)->test(RefundModal::class)
             ->call('open', $sale->id)
             ->assertSet('saleId', null)
-            ->assertSee('only completed or already-refunded sales can have a return processed');
+            ->assertSee('only completed, partially refunded, or already fully-refunded sales can have a return processed');
     }
 
     public function test_a_partially_refunded_sale_can_be_opened_for_a_second_return(): void

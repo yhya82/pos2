@@ -116,7 +116,7 @@ html.dark .users-roles-skin { color-scheme: dark; }
 .users-roles-skin .f textarea { height: auto; padding: 10px 12px; resize: vertical; }
 .users-roles-skin .f input:focus, .users-roles-skin .f select:focus, .users-roles-skin .f textarea:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 3px var(--acc-soft); }
 .users-roles-skin .f.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.users-roles-skin .f .hint { font-size: 11.5px; color: var(--mut); margin-top: 5px; }
+.users-roles-skin .f .hint, .users-roles-skin .hint { font-size: 11.5px; color: var(--mut); margin-top: 5px; }
 .users-roles-skin .f .prefix { display: flex; align-items: center; gap: 8px; }
 
 /* --------------------------------------- live password policy checklist */

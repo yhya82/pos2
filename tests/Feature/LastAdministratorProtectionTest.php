@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Users\UserManager;
+use App\Livewire\Users\UserProfile;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
@@ -56,6 +57,18 @@ class LastAdministratorProtectionTest extends TestCase
             'role_id' => $role->id,
             'phone' => '+220'.(string) (self::$phoneSeq++),
         ]);
+    }
+
+    /**
+     * An Administrator (so the existing "only an administrator may assign
+     * the Administrator role" check doesn't itself block a status-only
+     * change where roleId stays Administrator) who is inactive — so, like
+     * userManagerActor(), acting through them never changes how many
+     * ACTIVE Administrators exist.
+     */
+    private function inactiveAdministratorActor(): User
+    {
+        return $this->userInRole('Administrator', ['status' => 'inactive']);
     }
 
     public function test_the_only_active_administrator_cannot_be_deactivated(): void
@@ -123,5 +136,79 @@ class LastAdministratorProtectionTest extends TestCase
 
         Livewire::actingAs($this->userManagerActor())->test(UserManager::class)
             ->assertDontSeeHtml('This is the only active Administrator — assign another Administrator first.');
+    }
+
+    /**
+     * The edit form's own Status dropdown is a second, independent path to
+     * the same column confirmDeactivate()/toggleStatus() already guard —
+     * without its own check here, Save would bypass that guard entirely.
+     */
+    public function test_the_only_active_administrators_status_cannot_be_changed_via_the_edit_forms_save(): void
+    {
+        $admin = $this->userInRole('Administrator');
+
+        Livewire::actingAs($this->inactiveAdministratorActor())->test(UserManager::class)
+            ->call('edit', $admin->id)
+            ->set('status', 'inactive')
+            ->call('save')
+            ->assertHasErrors('status');
+
+        $this->assertSame('active', $admin->fresh()->status);
+    }
+
+    public function test_the_status_select_is_disabled_in_the_edit_form_for_the_only_active_administrator(): void
+    {
+        $admin = $this->userInRole('Administrator');
+
+        Livewire::actingAs($this->userManagerActor())->test(UserManager::class)
+            ->call('edit', $admin->id)
+            ->assertSee('deactivating this account', false);
+    }
+
+    // --------------------------------------------------------- UserProfile
+
+    public function test_the_only_active_administrators_role_cannot_be_changed_via_the_profile_page(): void
+    {
+        $admin = $this->userInRole('Administrator');
+        $cashierRoleId = Role::where('name', 'Cashier')->value('id');
+
+        Livewire::actingAs($this->userManagerActor())->test(UserProfile::class, ['user' => $admin])
+            ->call('editDetails')
+            ->set('roleId', $cashierRoleId)
+            ->call('save')
+            ->assertHasErrors('roleId');
+
+        $this->assertSame('Administrator', $admin->fresh()->role->name);
+    }
+
+    public function test_the_only_active_administrators_status_cannot_be_changed_via_the_profile_page(): void
+    {
+        $admin = $this->userInRole('Administrator');
+
+        Livewire::actingAs($this->inactiveAdministratorActor())->test(UserProfile::class, ['user' => $admin])
+            ->call('editDetails')
+            ->set('status', 'inactive')
+            ->call('save')
+            ->assertHasErrors('status');
+
+        $this->assertSame('active', $admin->fresh()->status);
+    }
+
+    public function test_the_profile_pages_role_and_status_selects_are_disabled_for_the_only_active_administrator(): void
+    {
+        $admin = $this->userInRole('Administrator');
+
+        Livewire::actingAs($this->userManagerActor())->test(UserProfile::class, ['user' => $admin])
+            ->call('editDetails')
+            ->assertSeeHtml('disabled')
+            ->assertSee("assign another Administrator first before changing this account's role or status", false);
+    }
+
+    public function test_the_profile_pages_details_card_hints_at_the_lock_before_editing(): void
+    {
+        $admin = $this->userInRole('Administrator');
+
+        Livewire::actingAs($this->userManagerActor())->test(UserProfile::class, ['user' => $admin])
+            ->assertSee('role and status are locked until another Administrator is assigned', false);
     }
 }

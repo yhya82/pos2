@@ -25,9 +25,10 @@ use RuntimeException;
  * restored then immediately written back off, giving a clean two-step
  * audit trail ("returned", then "damaged") instead of silently never
  * touching inventory. Neither of these has a trigger behind it — only the
- * status-sync trigger (sales_returns → sales.status = 'refunded') does —
- * so this service owns both, plus the credit-balance refund the schema
- * also leaves to application code.
+ * status-sync trigger (sales_returns → sales.status = 'partially_refunded'
+ * or 'refunded', depending on whether every line is now fully returned)
+ * does — so this service owns both, plus the credit-balance refund the
+ * schema also leaves to application code.
  */
 class ReturnService
 {
@@ -98,14 +99,14 @@ class ReturnService
             throw new RuntimeException("This sale is outside the {$days}-day return window.");
         }
 
-        // 'refunded' means "at least one return has already been processed
-        // against this sale" — not "nothing left to return". Whether
-        // anything is actually still eligible is what the per-line
-        // remainingReturnableQty() check (right below, per line) and the
-        // "nothing selected" check decide; a voided sale is the only
-        // status that's genuinely terminal here.
-        if (! in_array($originalSale->status, ['completed', 'refunded'], true)) {
-            throw new RuntimeException('Only completed or already-refunded sales can have a return processed against them.');
+        // 'partially_refunded'/'refunded' mean "at least one return has
+        // already been processed against this sale" — not "nothing left to
+        // return". Whether anything is actually still eligible is what the
+        // per-line remainingReturnableQty() check (right below, per line)
+        // and the "nothing selected" check decide; a voided sale is the
+        // only status that's genuinely terminal here.
+        if (! in_array($originalSale->status, ['completed', 'partially_refunded', 'refunded'], true)) {
+            throw new RuntimeException('Only completed, partially refunded, or already fully-refunded sales can have a return processed against them.');
         }
 
         $lines = array_values(array_filter($lines, fn ($l) => (float) ($l['quantity'] ?? 0) > 0));
@@ -179,8 +180,10 @@ class ReturnService
 
             // trg_sales_returns_sync_status_ins (AFTER INSERT ON
             // sales_returns) flips the original sale's status to
-            // 'refunded' automatically now that this row exists with
-            // status = 'completed' — not this service's job.
+            // 'partially_refunded' or 'refunded' automatically now that
+            // this row exists with status = 'completed', depending on
+            // whether every line is now fully returned — not this
+            // service's job.
 
             $this->generateReceipt($salesReturn, $lineData, $originalSale);
 

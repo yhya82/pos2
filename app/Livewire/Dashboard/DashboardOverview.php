@@ -214,13 +214,13 @@ class DashboardOverview extends Component
     private function revenueChange(float $currentRevenue): array
     {
         if ($this->period === 'all') {
-            $currentRevenue = (float) Sale::whereBetween('sale_date', [now()->startOfYear(), now()])
-                ->where('status', 'completed')->sum('total_amount');
-            $previousRevenue = (float) Sale::whereBetween('sale_date', [now()->copy()->subYear()->startOfYear(), now()->copy()->subYear()])
-                ->where('status', 'completed')->sum('total_amount');
+            $currentRevenue = (float) DB::table('v_sale_net_totals')
+                ->whereBetween('sale_date', [now()->startOfYear(), now()])->sum('net_revenue');
+            $previousRevenue = (float) DB::table('v_sale_net_totals')
+                ->whereBetween('sale_date', [now()->copy()->subYear()->startOfYear(), now()->copy()->subYear()])->sum('net_revenue');
         } else {
-            $previousRevenue = (float) Sale::whereBetween('sale_date', $this->previousPeriodRange())
-                ->where('status', 'completed')->sum('total_amount');
+            $previousRevenue = (float) DB::table('v_sale_net_totals')
+                ->whereBetween('sale_date', $this->previousPeriodRange())->sum('net_revenue');
         }
 
         if ($previousRevenue > 0) {
@@ -243,11 +243,17 @@ class DashboardOverview extends Component
         return (float) $query->sum('sr.refund_amount');
     }
 
+    /**
+     * v_sale_net_totals (not Sale::where('status','completed')) so a
+     * partially-refunded sale still contributes its real net figure and
+     * its transaction — status='completed' alone used to make a partial
+     * return behave exactly like the whole sale had been reversed.
+     */
     private function periodSales(Carbon $from, Carbon $to): object
     {
-        return Sale::whereBetween('sale_date', [$from, $to])
-            ->where('status', 'completed')
-            ->selectRaw('COUNT(*) as transaction_count, COALESCE(SUM(total_amount), 0) as revenue')
+        return DB::table('v_sale_net_totals')
+            ->whereBetween('sale_date', [$from, $to])
+            ->selectRaw('COUNT(*) as transaction_count, COALESCE(SUM(net_revenue), 0) as revenue')
             ->first();
     }
 
@@ -259,14 +265,14 @@ class DashboardOverview extends Component
      */
     private function ownActivityToday($user): array
     {
-        $saleIds = Sale::visibleTo($user)
+        $saleIds = DB::table('v_sale_net_totals')
             ->whereDate('sale_date', now()->toDateString())
-            ->where('status', 'completed')
-            ->pluck('id');
+            ->when(! $user->hasPermission('sales', 'view_all'), fn ($q) => $q->where('cashier_id', $user->id))
+            ->pluck('sale_id');
 
         return [
             'transactions' => $saleIds->count(),
-            'total' => (float) Sale::whereIn('id', $saleIds)->sum('total_amount'),
+            'total' => (float) DB::table('v_sale_net_totals')->whereIn('sale_id', $saleIds)->sum('net_revenue'),
             'itemsSold' => (float) DB::table('sale_line_items')->whereIn('sale_id', $saleIds)->sum('quantity'),
         ];
     }
@@ -317,9 +323,9 @@ class DashboardOverview extends Component
         $openHour = $store?->opening_time ? Carbon::parse($store->opening_time)->hour : 0;
         $closeHour = $store?->closing_time ? Carbon::parse($store->closing_time)->hour : 23;
 
-        $rows = Sale::whereBetween('sale_date', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
-            ->where('status', 'completed')
-            ->selectRaw('HOUR(sale_date) as hour, SUM(total_amount) as revenue')
+        $rows = DB::table('v_sale_net_totals')
+            ->whereBetween('sale_date', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+            ->selectRaw('HOUR(sale_date) as hour, SUM(net_revenue) as revenue')
             ->groupBy('hour')
             ->get()
             ->keyBy('hour');
@@ -457,12 +463,25 @@ class DashboardOverview extends Component
 
     private function topProducts(Carbon $from, Carbon $to): Collection
     {
+        // Net of whatever's been returned on each line — otherwise a
+        // product on an otherwise-untouched multi-item sale would still
+        // count its full original qty/revenue even after its own line was
+        // partially or fully returned.
+        $returns = DB::table('sales_return_line_items as srli')
+            ->join('sales_returns as sr', function ($join) {
+                $join->on('sr.id', '=', 'srli.return_id')->where('sr.status', 'completed');
+            })
+            ->join('sale_line_items as li', 'li.id', '=', 'srli.sale_line_item_id')
+            ->selectRaw('srli.sale_line_item_id, SUM(srli.quantity) as returned_qty, SUM(ROUND(srli.quantity * li.unit_price, 2)) as returned_amount')
+            ->groupBy('srli.sale_line_item_id');
+
         return DB::table('sale_line_items as sli')
             ->join('sales as s', 's.id', '=', 'sli.sale_id')
             ->join('products as p', 'p.id', '=', 'sli.product_id')
-            ->where('s.status', 'completed')
+            ->leftJoinSub($returns, 'ret', 'ret.sale_line_item_id', '=', 'sli.id')
+            ->whereIn('s.status', ['completed', 'partially_refunded'])
             ->whereBetween('s.sale_date', [$from, $to])
-            ->selectRaw('sli.product_id, p.name as product_name, p.image_path, SUM(sli.quantity) as qty_sold, SUM(sli.subtotal) as total_revenue')
+            ->selectRaw('sli.product_id, p.name as product_name, p.image_path, SUM(sli.quantity - COALESCE(ret.returned_qty, 0)) as qty_sold, SUM(sli.subtotal - COALESCE(ret.returned_amount, 0)) as total_revenue')
             ->groupBy('sli.product_id', 'p.name', 'p.image_path')
             ->orderByDesc('qty_sold')
             ->limit(5)

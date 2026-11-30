@@ -311,7 +311,7 @@ class PasswordSecurityPolicyTest extends TestCase
         Livewire::actingAs($admin)->test(\App\Livewire\Users\UserManager::class)
             ->call('changePassword', $target->id)
             ->assertSee('At least 10 characters')
-            ->assertSee("Can't reuse your last 3 passwords");
+            ->assertSee("Can't reuse your last 3 passwords", false);
     }
 
     public function test_the_policy_hint_only_mentions_currently_required_character_classes(): void

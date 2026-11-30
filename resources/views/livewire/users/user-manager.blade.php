@@ -98,7 +98,7 @@
     </div>
 
     <x-slide-over name="user-form" :title="$editingUserId ? 'Edit User' : 'Create User'">
-        <form wire:submit="save" id="user-form">
+        <form wire:submit="save" id="user-form" x-data="{ pw: '' }">
             <div class="f">
                 <label for="user_name">Name<span class="req">*</span></label>
                 <input type="text" wire:model="name" id="user_name">
@@ -132,7 +132,7 @@
                     <select wire:model="roleId" id="user_role" @disabled($editingUserIsOnlyActiveAdministrator)>
                         <option value="">Select...</option>
                         @foreach ($roles as $role)
-                            <option value="{{ $role->id }}">{{ $role->name }}</option>
+                            <option value="{{ $role->id }}">{{ $role->name }} ({{ $role->permissions_count }} permission{{ $role->permissions_count === 1 ? '' : 's' }})</option>
                         @endforeach
                     </select>
                     @if ($editingUserIsOnlyActiveAdministrator)
@@ -142,10 +142,14 @@
                 </div>
                 <div>
                     <label for="user_status">Status<span class="req">*</span></label>
-                    <select wire:model="status" id="user_status">
+                    <select wire:model="status" id="user_status" @disabled($editingUserIsOnlyActiveAdministrator)>
                         <option value="active">Active</option>
                         <option value="inactive">Inactive</option>
                     </select>
+                    @if ($editingUserIsOnlyActiveAdministrator)
+                        <div class="hint">This is the only active Administrator — assign another Administrator first before deactivating this account.</div>
+                    @endif
+                    <x-input-error :messages="$errors->get('status')" class="mt-2" />
                 </div>
             </div>
 
@@ -154,11 +158,47 @@
                  standalone "Change Password" action (see changePassword()/
                  savePassword()), so editing never shows them at all. --}}
             @unless ($editingUserId)
-                <div class="f" style="margin-bottom:0;">
+                <div class="f">
                     <label for="user_password">Password<span class="req">*</span></label>
-                    <input type="password" wire:model="password" id="user_password" autocomplete="new-password">
-                    <div class="hint">{{ $passwordPolicyHint }}</div>
+                    <input type="password" wire:model="password" x-on:input="pw = $event.target.value" id="user_password" autocomplete="new-password">
+
+                    <div class="pwchecklist">
+                        <div class="pwcheck" :class="pw.length >= {{ $security->password_min_length }} ? 'met' : ''">
+                            <span class="dot"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+                            <span>At least {{ $security->password_min_length }} characters</span>
+                        </div>
+                        @if ($security->password_require_uppercase)
+                            <div class="pwcheck" :class="/[A-Z]/.test(pw) ? 'met' : ''">
+                                <span class="dot"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+                                <span>An uppercase letter</span>
+                            </div>
+                        @endif
+                        @if ($security->password_require_lowercase)
+                            <div class="pwcheck" :class="/[a-z]/.test(pw) ? 'met' : ''">
+                                <span class="dot"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+                                <span>A lowercase letter</span>
+                            </div>
+                        @endif
+                        @if ($security->password_require_number)
+                            <div class="pwcheck" :class="/[0-9]/.test(pw) ? 'met' : ''">
+                                <span class="dot"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+                                <span>A number</span>
+                            </div>
+                        @endif
+                        @if ($security->password_require_symbol)
+                            <div class="pwcheck" :class="/[^A-Za-z0-9]/.test(pw) ? 'met' : ''">
+                                <span class="dot"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+                                <span>A symbol</span>
+                            </div>
+                        @endif
+                    </div>
                     <x-input-error :messages="$errors->get('password')" class="mt-2" />
+                </div>
+
+                <div class="f" style="margin-bottom:0;">
+                    <label for="user_confirm_password">Confirm Password<span class="req">*</span></label>
+                    <input type="password" wire:model="confirmPassword" id="user_confirm_password" autocomplete="new-password">
+                    <x-input-error :messages="$errors->get('confirmPassword')" class="mt-2" />
                 </div>
             @endunless
         </form>

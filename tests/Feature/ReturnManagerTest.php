@@ -16,8 +16,8 @@ use Tests\TestCase;
 /**
  * The Returns page's own "process a known sale" flow — a sale with
  * returnable items left must stay reachable here even after it's already
- * had one return processed against it (status flips to 'refunded', not
- * "fully done"), and the per-line reason field that used to sit next to
+ * had one return processed against it (status flips to 'partially_refunded',
+ * not "fully done"), and the per-line reason field that used to sit next to
  * quantity/condition is gone (the one required "Overall Reason" already
  * covers why).
  */
@@ -116,7 +116,7 @@ class ReturnManagerTest extends TestCase
             ->call('startProcessing')
             ->call('selectSale', $sale->fresh()->id)
             ->assertSet('foundSaleId', null)
-            ->assertSee('only completed or already-refunded sales can have a return processed');
+            ->assertSee('only completed, partially refunded, or already fully-refunded sales can have a return processed');
     }
 
     public function test_the_per_line_reason_field_is_gone(): void

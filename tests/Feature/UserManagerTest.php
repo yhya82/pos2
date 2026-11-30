@@ -36,6 +36,7 @@ class UserManagerTest extends TestCase
             ->set('phone', '831112222')
             ->set('roleId', $role->id)
             ->set('password', 'Compliant123!')
+            ->set('confirmPassword', 'Compliant123!')
             ->call('save')
             ->assertHasNoErrors();
 
@@ -64,6 +65,7 @@ class UserManagerTest extends TestCase
             ->set('phone', '831113333')
             ->set('roleId', $role->id)
             ->set('password', 'Compliant123!')
+            ->set('confirmPassword', 'Compliant123!')
             ->call('save')
             ->assertHasNoErrors();
 

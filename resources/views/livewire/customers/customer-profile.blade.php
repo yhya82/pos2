@@ -78,8 +78,8 @@
                                     'status',
                                     'ok' => $sale->status === 'completed',
                                     'acc' => $sale->status === 'voided',
-                                    'warn' => $sale->status === 'refunded',
-                                ])>{{ ucfirst($sale->status) }}</span>
+                                    'warn' => in_array($sale->status, ['refunded', 'partially_refunded'], true),
+                                ])>{{ $sale->status === 'partially_refunded' ? 'Partially Refunded' : ucfirst($sale->status) }}</span>
                             </td>
                         </tr>
                     @empty
